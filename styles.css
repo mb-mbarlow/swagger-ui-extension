@@ -296,12 +296,14 @@
 /* ── Sidebar ──────────────────────────────────────── */
 .se-sidebar {
   width: var(--sidebar-w);
-  min-width: var(--sidebar-w);
+  min-width: 180px;
+  max-width: 50vw;
   background: var(--ctp-mantle);
   border-right: 1px solid var(--ctp-surface0);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .se-search {
@@ -441,6 +443,27 @@
 .se-method-patch  { background: rgba(203,166,247,0.15); color: var(--ctp-mauve); }
 .se-method-options{ background: rgba(148,226,213,0.15); color: var(--ctp-teal); }
 .se-method-head   { background: rgba(180,190,254,0.15); color: var(--ctp-lavender); }
+
+/* ── Resize Handle ───────────────────────────────── */
+.se-resize-handle {
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+  transition: background var(--transition);
+}
+
+.se-resize-handle:hover,
+.se-resize-handle.dragging {
+  background: var(--ctp-blue);
+}
+
+.se-body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
 
 /* ── Main ─────────────────────────────────────────── */
 .se-main {
@@ -938,7 +961,7 @@ select.se-param-input option {
 
 /* ── Responsive ───────────────────────────────────── */
 @media (max-width: 768px) {
-  .se-sidebar { width: 220px; min-width: 220px; }
+  .se-sidebar { width: 220px; }
   .se-main { padding: 20px; }
   .se-token-input { width: 200px; }
   .se-param-row { grid-template-columns: 100px 50px 1fr; }

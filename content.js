@@ -358,7 +358,13 @@
 
     // Layout
     var layout = el('div', 'se-layout');
-    layout.appendChild(buildSidebar(groups, spec, baseUrl));
+    var sidebar = buildSidebar(groups, spec, baseUrl);
+    layout.appendChild(sidebar);
+
+    // Resize handle
+    var handle = el('div', 'se-resize-handle');
+    layout.appendChild(handle);
+    initSidebarResize(handle, sidebar);
 
     var main = el('main', 'se-main');
     main.appendChild(buildWelcome(spec, baseUrl, endpoints));
@@ -368,6 +374,36 @@
 
     // Load saved tokens
     auth.load();
+  }
+
+  /* ═══ SIDEBAR RESIZE ══════════════════════════════ */
+
+  function initSidebarResize(handle, sidebar) {
+    var startX, startW;
+
+    handle.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      startX = e.clientX;
+      startW = sidebar.offsetWidth;
+      handle.classList.add('dragging');
+      document.body.classList.add('resizing');
+      document.addEventListener('mousemove', onDrag);
+      document.addEventListener('mouseup', onStop);
+    });
+
+    function onDrag(e) {
+      var newW = startW + (e.clientX - startX);
+      if (newW >= 180 && newW <= window.innerWidth * 0.5) {
+        sidebar.style.width = newW + 'px';
+      }
+    }
+
+    function onStop() {
+      handle.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      document.removeEventListener('mousemove', onDrag);
+      document.removeEventListener('mouseup', onStop);
+    }
   }
 
   /* ═══ UI: HEADER ═══════════════════════════════════ */
