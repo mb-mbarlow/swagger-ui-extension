@@ -165,8 +165,7 @@
   background: var(--ctp-red);
 }
 
-.se-save-btn,
-.se-tokens-toggle {
+.se-save-btn {
   font-size: 14px;
   background: var(--ctp-surface0);
   border: 1px solid var(--ctp-surface1);
@@ -183,8 +182,7 @@
   line-height: 1;
 }
 
-.se-save-btn:hover,
-.se-tokens-toggle:hover {
+.se-save-btn:hover {
   background: var(--ctp-surface1);
 }
 
@@ -205,24 +203,342 @@
   box-shadow: 0 0 6px var(--ctp-green);
 }
 
-/* ── Token Dropdown ───────────────────────────────── */
-.se-tokens-dropdown {
+/* ── Avatar Toggle ────────────────────────────────── */
+.se-avatar-toggle {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: opacity var(--transition);
+}
+
+.se-avatar-toggle:hover { opacity: 0.85; }
+
+.se-avatar-circle {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--ctp-crust);
+  font-family: var(--font-ui);
+  user-select: none;
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.se-avatar-circle.se-avatar-lg { width: 48px; height: 48px; font-size: 16px; }
+.se-avatar-circle.se-avatar-sm { width: 28px; height: 28px; font-size: 10px; }
+.se-avatar-circle.se-avatar-key { background: var(--ctp-surface2) !important; font-size: 14px; }
+
+.se-avatar-arrow {
+  font-size: 14px;
+  color: var(--ctp-subtext0);
+  background: var(--ctp-surface0);
+  border: 1px solid var(--ctp-surface1);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Token Panel ─────────────────────────────────── */
+.se-token-panel {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 380px;
+  width: 420px;
   background: var(--ctp-surface0);
   border: 1px solid var(--ctp-surface1);
   border-radius: var(--radius-lg);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
   display: none;
-  max-height: 320px;
+  max-height: 480px;
   overflow-y: auto;
   z-index: 200;
-  padding: 8px;
 }
 
-.se-tokens-dropdown.open { display: block; }
+.se-token-panel.open { display: block; }
+
+/* ── Active Token Section ────────────────────────── */
+.se-panel-active { padding: 16px; }
+
+.se-active-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.se-active-avatar { flex-shrink: 0; }
+.se-active-info { flex: 1; min-width: 0; }
+
+.se-active-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ctp-text);
+}
+
+.se-active-email {
+  font-size: 13px;
+  color: var(--ctp-subtext1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-active-id-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  background: var(--ctp-surface1);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.se-active-id-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ctp-overlay1);
+  flex-shrink: 0;
+}
+
+.se-active-id-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ctp-text);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-active-id-copy {
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--ctp-surface2);
+  border: none;
+  color: var(--ctp-subtext0);
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition);
+  font-family: var(--font-ui);
+}
+
+.se-active-id-copy:hover { background: var(--ctp-overlay0); color: var(--ctp-text); }
+
+.se-active-expiry {
+  font-size: 11px;
+  color: var(--ctp-green);
+  margin-top: 6px;
+  font-family: var(--font-mono);
+}
+
+.se-active-expiry.expired { color: var(--ctp-red); }
+
+.se-active-preview {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ctp-overlay0);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Metadata Table (stacked layout) ─────────────── */
+.se-meta-table {
+  margin-top: 12px;
+  border-top: 1px solid var(--ctp-surface1);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.se-meta-row {
+  padding: 5px 8px;
+  border-radius: 4px;
+  transition: background var(--transition);
+}
+
+.se-meta-row:hover { background: var(--ctp-surface1); }
+
+.se-meta-row.se-meta-nested { padding-left: 16px; }
+
+.se-meta-key {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ctp-overlay1);
+  text-transform: none;
+  letter-spacing: 0.2px;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.se-meta-val-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.se-meta-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ctp-text);
+  word-break: break-all;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.se-meta-val.se-meta-val-block {
+  white-space: pre-wrap;
+  font-size: 11px;
+  color: var(--ctp-subtext1);
+  background: var(--ctp-mantle);
+  padding: 6px 8px;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+.se-meta-copy {
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--ctp-surface1);
+  border: none;
+  color: var(--ctp-subtext0);
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition);
+  font-family: var(--font-ui);
+  opacity: 0;
+  align-self: center;
+}
+
+.se-meta-row:hover .se-meta-copy { opacity: 1; }
+.se-meta-copy:hover { background: var(--ctp-surface2); }
+
+/* ── Metadata Groups (flattened objects) ─────────── */
+.se-meta-group {
+  margin-top: 4px;
+}
+
+.se-meta-group-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ctp-overlay2);
+  padding: 6px 8px 2px;
+  text-transform: none;
+}
+
+.se-panel-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--ctp-overlay0);
+  font-size: 13px;
+}
+
+/* ── Divider ─────────────────────────────────────── */
+.se-panel-divider {
+  height: 1px;
+  background: var(--ctp-surface1);
+  margin: 0 12px;
+}
+
+/* ── Saved Tokens Section ────────────────────────── */
+.se-panel-saved { padding: 12px; }
+
+.se-panel-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--ctp-overlay0);
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+
+.se-panel-token-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.se-panel-token-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  transition: background var(--transition);
+}
+
+.se-panel-token-item:hover { background: var(--ctp-surface1); }
+
+.se-panel-token-item.active {
+  background: rgba(137, 180, 250, 0.08);
+  border-left: 3px solid var(--ctp-blue);
+}
+
+.se-panel-token-info { flex: 1; min-width: 0; }
+
+.se-panel-token-name {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ctp-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.se-panel-token-email {
+  font-size: 11px;
+  color: var(--ctp-overlay1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.se-panel-token-preview {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ctp-overlay0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.se-panel-token-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.se-panel-token-active-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ctp-green);
+  background: rgba(166, 227, 161, 0.12);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
 
 .se-no-tokens {
   padding: 16px;
@@ -231,36 +547,7 @@
   font-size: 13px;
 }
 
-.se-token-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  transition: background var(--transition);
-}
-
-.se-token-item:hover { background: var(--ctp-surface1); }
-
-.se-token-name {
-  font-weight: 500;
-  font-size: 13px;
-  color: var(--ctp-text);
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.se-token-preview {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ctp-overlay0);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
+/* ── Token Action Buttons ────────────────────────── */
 .se-token-use,
 .se-token-del {
   font-size: 11px;

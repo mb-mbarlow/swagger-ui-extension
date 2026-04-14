@@ -207,9 +207,114 @@
     return e;
   }
 
+  /* ═══ JWT HELPERS ═══════════════════════════════════ */
+
+  function decodeJwtPayload(token) {
+    try {
+      var raw = token.replace(/^Bearer\s+/i, '');
+      var parts = raw.split('.');
+      if (parts.length !== 3) return null;
+      var b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      return JSON.parse(atob(b64));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function extractJwtClaims(payload) {
+    if (!payload) return null;
+
+    // Collect values from nested objects (e.g. Auth0 namespaced claims)
+    var nested = {};
+    for (var key in payload) {
+      var v = payload[key];
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        for (var nk in v) nested[nk] = v[nk];
+      }
+    }
+
+    // Find the first *_user_id key in nested claims
+    var primaryId = null, primaryIdKey = null;
+    for (var nk in nested) {
+      if (/_user_id$/.test(nk)) {
+        primaryIdKey = nk;
+        primaryId = nested[nk];
+        break;
+      }
+    }
+
+    return {
+      email: payload.email || payload.preferred_username || nested.email || null,
+      name: payload.name || payload.given_name || nested.name || null,
+      primaryId: primaryId,
+      primaryIdKey: primaryIdKey,
+      userId: payload.sub || payload.user_id || payload.uid || null,
+      exp: typeof payload.exp === 'number' ? payload.exp : null,
+      iat: typeof payload.iat === 'number' ? payload.iat : null,
+    };
+  }
+
+  function getInitials(claims) {
+    if (!claims) return null;
+    if (claims.name) {
+      var parts = claims.name.trim().split(/\s+/);
+      if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      return parts[0].substring(0, 2).toUpperCase();
+    }
+    if (claims.email) {
+      var local = claims.email.split('@')[0];
+      var segments = local.split(/[._-]/);
+      if (segments.length >= 2) return (segments[0][0] + segments[1][0]).toUpperCase();
+      return local.substring(0, 2).toUpperCase();
+    }
+    if (claims.primaryId) return claims.primaryId.substring(0, 2).toUpperCase();
+    if (claims.userId) return claims.userId.substring(0, 2).toUpperCase();
+    return null;
+  }
+
+  function shortenKey(key) {
+    // Strip URL namespace prefixes: "https://example.com/app_metadata" → "app_metadata"
+    var m = key.match(/^https?:\/\/[^/]+\/(.+)$/);
+    return m ? m[1] : key;
+  }
+
+  function formatExpiry(expUnix) {
+    if (!expUnix) return null;
+    var now = Math.floor(Date.now() / 1000);
+    var diff = expUnix - now;
+    if (diff <= 0) {
+      var ago = Math.abs(diff);
+      if (ago < 60) return 'expired just now';
+      if (ago < 3600) return 'expired ' + Math.floor(ago / 60) + 'm ago';
+      if (ago < 86400) return 'expired ' + Math.floor(ago / 3600) + 'h ago';
+      return 'expired ' + Math.floor(ago / 86400) + 'd ago';
+    }
+    if (diff < 60) return 'expires in <1m';
+    if (diff < 3600) return 'expires in ' + Math.floor(diff / 60) + 'm';
+    if (diff < 86400) return 'expires in ' + Math.floor(diff / 3600) + 'h';
+    return 'expires in ' + Math.floor(diff / 86400) + 'd';
+  }
+
+  var AVATAR_COLORS = [
+    'var(--ctp-blue)', 'var(--ctp-mauve)', 'var(--ctp-green)',
+    'var(--ctp-peach)', 'var(--ctp-pink)', 'var(--ctp-teal)',
+    'var(--ctp-sapphire)', 'var(--ctp-lavender)',
+  ];
+
+  function avatarColorFromString(str) {
+    if (!str) return AVATAR_COLORS[0];
+    var hash = 0;
+    for (var i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+  }
+
   /* ═══ TOKEN MANAGEMENT ═════════════════════════════ */
 
-  var tokenInput, tokenDropdown;
+  var tokenInput, tokenPanel;
 
   var auth = {
     host: location.host,
@@ -228,7 +333,7 @@
             updateAuthState(true);
           }
         }
-        renderTokenDropdown();
+        renderTokenPanel();
       });
     },
 
@@ -270,46 +375,257 @@
       btn.classList.remove('active');
       header.classList.remove('authorized');
     }
+    refreshAvatar();
   }
 
-  function renderTokenDropdown() {
-    if (!tokenDropdown) return;
-    tokenDropdown.innerHTML = '';
+  function refreshAvatar() {
+    var toggle = document.querySelector('.se-avatar-toggle');
+    if (!toggle) return;
+    toggle.innerHTML = '';
+
+    var payload = decodeJwtPayload(auth.token);
+    var claims = extractJwtClaims(payload);
+    var initials = getInitials(claims);
+
+    if (auth.token && initials) {
+      var circle = el('div', 'se-avatar-circle');
+      circle.textContent = initials;
+      circle.style.backgroundColor = avatarColorFromString(claims.email || claims.primaryId || claims.userId);
+      toggle.appendChild(circle);
+    } else if (auth.token) {
+      var circle = el('div', 'se-avatar-circle se-avatar-key');
+      circle.textContent = '\uD83D\uDD11';
+      toggle.appendChild(circle);
+    } else {
+      var arrow = el('span', 'se-avatar-arrow', '\u25BE');
+      toggle.appendChild(arrow);
+    }
+  }
+
+  function renderTokenPanel() {
+    if (!tokenPanel) return;
+    tokenPanel.innerHTML = '';
+
+    // ── Active Token Section ──
+    var activeSection = el('div', 'se-panel-active');
+
+    if (auth.token) {
+      var payload = decodeJwtPayload(auth.token);
+      var claims = extractJwtClaims(payload);
+
+      if (claims) {
+        // ── Hero card: avatar + identity ──
+        var card = el('div', 'se-active-card');
+
+        var cardLeft = el('div', 'se-active-avatar');
+        var initials = getInitials(claims);
+        if (initials) {
+          var bigAvatar = el('div', 'se-avatar-circle se-avatar-lg');
+          bigAvatar.textContent = initials;
+          bigAvatar.style.backgroundColor = avatarColorFromString(claims.email || claims.primaryId || claims.userId);
+          cardLeft.appendChild(bigAvatar);
+        }
+        card.appendChild(cardLeft);
+
+        var cardRight = el('div', 'se-active-info');
+        if (claims.name) cardRight.appendChild(el('div', 'se-active-name', claims.name));
+        if (claims.email) cardRight.appendChild(el('div', 'se-active-email', claims.email));
+
+        // *_user_id — primary identifier with prominent copy
+        if (claims.primaryId) {
+          var idRow = el('div', 'se-active-id-row');
+          idRow.appendChild(el('span', 'se-active-id-label', claims.primaryIdKey));
+          idRow.appendChild(el('span', 'se-active-id-val', claims.primaryId));
+          var idCopy = el('button', 'se-active-id-copy', 'Copy');
+          idCopy.addEventListener('click', function(e) {
+            e.stopPropagation();
+            navigator.clipboard.writeText(claims.primaryId);
+            idCopy.textContent = 'Copied!';
+            setTimeout(function() { idCopy.textContent = 'Copy'; }, 1200);
+          });
+          idRow.appendChild(idCopy);
+          cardRight.appendChild(idRow);
+        }
+
+        var expiry = formatExpiry(claims.exp);
+        if (expiry) {
+          var expiryEl = el('div', 'se-active-expiry', expiry);
+          if (claims.exp && claims.exp <= Math.floor(Date.now() / 1000)) {
+            expiryEl.classList.add('expired');
+          }
+          cardRight.appendChild(expiryEl);
+        }
+
+        card.appendChild(cardRight);
+        activeSection.appendChild(card);
+
+        // ── Full metadata: stacked layout, objects flattened ──
+        var metaTable = el('div', 'se-meta-table');
+        var TIMESTAMP_KEYS = { exp: 1, iat: 1, nbf: 1, auth_time: 1 };
+
+        function addMetaRow(parentEl, key, displayKey, val, depth) {
+          var row = el('div', 'se-meta-row' + (depth ? ' se-meta-nested' : ''));
+
+          var keyEl = el('span', 'se-meta-key', displayKey);
+          if (displayKey !== key) keyEl.title = key;
+          row.appendChild(keyEl);
+
+          var displayVal, copyVal;
+          if (TIMESTAMP_KEYS[key] && typeof val === 'number') {
+            var d = new Date(val * 1000);
+            displayVal = d.toLocaleString() + ' (' + formatExpiry(val) + ')';
+            copyVal = String(val);
+          } else if (Array.isArray(val)) {
+            displayVal = JSON.stringify(val, null, 2);
+            copyVal = JSON.stringify(val);
+          } else {
+            displayVal = String(val);
+            copyVal = String(val);
+          }
+
+          var valRow = el('div', 'se-meta-val-row');
+          var valEl = el('span', 'se-meta-val', displayVal);
+          if (Array.isArray(val)) valEl.classList.add('se-meta-val-block');
+          valRow.appendChild(valEl);
+
+          var cpBtn = el('button', 'se-meta-copy', 'Copy');
+          cpBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            navigator.clipboard.writeText(copyVal);
+            cpBtn.textContent = 'Copied!';
+            setTimeout(function() { cpBtn.textContent = 'Copy'; }, 1200);
+          });
+          valRow.appendChild(cpBtn);
+
+          row.appendChild(valRow);
+          parentEl.appendChild(row);
+        }
+
+        var keys = Object.keys(payload).sort();
+        for (var k = 0; k < keys.length; k++) {
+          (function(key) {
+            var val = payload[key];
+            var shortKey = shortenKey(key);
+
+            if (val && typeof val === 'object' && !Array.isArray(val)) {
+              // Object: render as group header + flattened child rows
+              var group = el('div', 'se-meta-group');
+              group.appendChild(el('div', 'se-meta-group-title', shortKey));
+              if (shortKey !== key) group.firstChild.title = key;
+
+              var nkeys = Object.keys(val).sort();
+              for (var n = 0; n < nkeys.length; n++) {
+                (function(nk) {
+                  addMetaRow(group, nk, nk, val[nk], 1);
+                })(nkeys[n]);
+              }
+              metaTable.appendChild(group);
+            } else {
+              addMetaRow(metaTable, key, shortKey, val, 0);
+            }
+          })(keys[k]);
+        }
+
+        activeSection.appendChild(metaTable);
+      } else {
+        // Non-JWT active token
+        var card = el('div', 'se-active-card se-active-opaque');
+        var keyIcon = el('div', 'se-active-avatar');
+        keyIcon.appendChild(el('div', 'se-avatar-circle se-avatar-lg se-avatar-key', '\uD83D\uDD11'));
+        card.appendChild(keyIcon);
+
+        var info = el('div', 'se-active-info');
+        info.appendChild(el('div', 'se-active-name', 'API Key'));
+        info.appendChild(el('div', 'se-active-preview', auth.token.substring(0, 32) + '...'));
+        card.appendChild(info);
+        activeSection.appendChild(card);
+      }
+    } else {
+      activeSection.appendChild(el('div', 'se-panel-empty', 'No token active'));
+    }
+
+    tokenPanel.appendChild(activeSection);
+
+    // ── Divider ──
+    tokenPanel.appendChild(el('div', 'se-panel-divider'));
+
+    // ── Saved Tokens Section ──
+    var savedSection = el('div', 'se-panel-saved');
+    savedSection.appendChild(el('div', 'se-panel-section-title', 'Saved Tokens'));
 
     if (!auth.saved.length) {
-      tokenDropdown.appendChild(el('div', 'se-no-tokens', 'No saved tokens'));
-      return;
+      savedSection.appendChild(el('div', 'se-no-tokens', 'No saved tokens'));
+    } else {
+      var list = el('div', 'se-panel-token-list');
+
+      for (var i = 0; i < auth.saved.length; i++) {
+        (function(idx) {
+          var t = auth.saved[idx];
+          var isActive = t.token === auth.token;
+          var item = el('div', 'se-panel-token-item' + (isActive ? ' active' : ''));
+
+          var tPayload = decodeJwtPayload(t.token);
+          var tClaims = extractJwtClaims(tPayload);
+          var tInitials = getInitials(tClaims);
+
+          // Mini avatar
+          var miniAvatar = el('div', 'se-avatar-circle se-avatar-sm');
+          if (tInitials) {
+            miniAvatar.textContent = tInitials;
+            miniAvatar.style.backgroundColor = avatarColorFromString(
+              (tClaims && tClaims.email) || (tClaims && tClaims.primaryId) || (tClaims && tClaims.userId)
+            );
+          } else {
+            miniAvatar.textContent = '\uD83D\uDD11';
+            miniAvatar.classList.add('se-avatar-key');
+          }
+          item.appendChild(miniAvatar);
+
+          // Token info column
+          var info = el('div', 'se-panel-token-info');
+          info.appendChild(el('div', 'se-panel-token-name', t.name));
+          if (tClaims && tClaims.email) {
+            info.appendChild(el('div', 'se-panel-token-email', tClaims.email));
+          } else if (tClaims && tClaims.primaryId) {
+            info.appendChild(el('div', 'se-panel-token-email', tClaims.primaryId));
+          } else {
+            info.appendChild(el('div', 'se-panel-token-preview', t.token.substring(0, 24) + '...'));
+          }
+          item.appendChild(info);
+
+          // Actions
+          var actions = el('div', 'se-panel-token-actions');
+
+          if (isActive) {
+            actions.appendChild(el('span', 'se-panel-token-active-badge', 'Active'));
+          } else {
+            var switchBtn = el('button', 'se-token-use', 'Switch');
+            switchBtn.addEventListener('click', function(e) {
+              e.stopPropagation();
+              tokenInput.value = t.token;
+              auth.setToken(t.token);
+              updateAuthState(true);
+              renderTokenPanel();
+            });
+            actions.appendChild(switchBtn);
+          }
+
+          var delBtn = el('button', 'se-token-del', '\u2715');
+          delBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            auth.deleteToken(idx);
+            renderTokenPanel();
+          });
+          actions.appendChild(delBtn);
+
+          item.appendChild(actions);
+          list.appendChild(item);
+        })(i);
+      }
+      savedSection.appendChild(list);
     }
 
-    for (var i = 0; i < auth.saved.length; i++) {
-      (function(idx) {
-        var t = auth.saved[idx];
-        var item = el('div', 'se-token-item');
-
-        item.appendChild(el('span', 'se-token-name', t.name));
-        item.appendChild(el('span', 'se-token-preview', t.token.substring(0, 24) + '...'));
-
-        var useBtn = el('button', 'se-token-use', 'Use');
-        useBtn.addEventListener('click', function(e) {
-          e.stopPropagation();
-          tokenInput.value = t.token;
-          auth.setToken(t.token);
-          updateAuthState(true);
-          tokenDropdown.classList.remove('open');
-        });
-
-        var delBtn = el('button', 'se-token-del', '\u2715');
-        delBtn.addEventListener('click', function(e) {
-          e.stopPropagation();
-          auth.deleteToken(idx);
-          renderTokenDropdown();
-        });
-
-        item.appendChild(useBtn);
-        item.appendChild(delBtn);
-        tokenDropdown.appendChild(item);
-      })(i);
-    }
+    tokenPanel.appendChild(savedSection);
   }
 
   /* ═══ UI: PAGE SHELL ═══════════════════════════════ */
@@ -454,28 +770,29 @@
     saveBtn.addEventListener('click', function() {
       if (!auth.token) return;
       auth.saveToken('Token ' + (auth.saved.length + 1));
-      renderTokenDropdown();
+      renderTokenPanel();
     });
 
-    var tokensBtn = el('button', 'se-tokens-toggle', '\u25BE');
-    tokensBtn.title = 'Saved tokens';
-    tokensBtn.addEventListener('click', function(e) {
+    var avatarToggle = el('div', 'se-avatar-toggle');
+    avatarToggle.title = 'Account & saved tokens';
+    avatarToggle.addEventListener('click', function(e) {
       e.stopPropagation();
-      tokenDropdown.classList.toggle('open');
+      renderTokenPanel();
+      tokenPanel.classList.toggle('open');
     });
 
-    tokenDropdown = el('div', 'se-tokens-dropdown');
+    tokenPanel = el('div', 'se-token-panel');
 
     right.appendChild(tokenInput);
     right.appendChild(authBtn);
     right.appendChild(saveBtn);
-    right.appendChild(tokensBtn);
-    right.appendChild(tokenDropdown);
+    right.appendChild(avatarToggle);
+    right.appendChild(tokenPanel);
     header.appendChild(right);
 
-    // Close dropdown on outside click
+    // Close panel on outside click
     document.addEventListener('click', function() {
-      tokenDropdown.classList.remove('open');
+      tokenPanel.classList.remove('open');
     });
 
     return header;
