@@ -1306,9 +1306,54 @@
 
   /* ═══ INIT ═════════════════════════════════════════ */
 
-  var spec = detect();
-  if (!spec) return;
+  function tryInit() {
+    var spec = detect();
+    if (spec) {
+      buildPage(spec);
+      return true;
+    }
+    return false;
+  }
 
-  buildPage(spec);
+  if (tryInit()) return;
+
+  // If URL looks like JSON but content wasn't ready, watch for it
+  var looksLikeJson = location.pathname.endsWith('.json') ||
+    (document.contentType && document.contentType.includes('json'));
+
+  if (looksLikeJson) {
+    var attempts = 0;
+    var maxAttempts = 10;
+    var observer = null;
+
+    function retryDetect() {
+      if (tryInit()) {
+        if (observer) observer.disconnect();
+        return;
+      }
+      attempts++;
+      if (attempts < maxAttempts) {
+        setTimeout(retryDetect, 200);
+      } else if (observer) {
+        observer.disconnect();
+      }
+    }
+
+    // Watch for DOM changes (browser inserting the <pre> with JSON)
+    observer = new MutationObserver(function() {
+      if (tryInit()) {
+        observer.disconnect();
+      }
+    });
+
+    observer.observe(document.body || document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    // Also poll as a fallback in case mutations don't fire
+    setTimeout(retryDetect, 100);
+  }
 
 })();
